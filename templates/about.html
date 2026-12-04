@@ -1,44 +1,63 @@
 {% extends "base.html" %}
 {% block title %}About — TushN101{% endblock %}
-{% block meta_description %}About TushN101 — Developer, builder, and tech enthusiast writing about software engineering, backend systems, web architecture, and security deep dives.{% endblock %}
+{% block meta_description %}About Tushar (TushN101) — Developer, builder, and tech enthusiast writing about software engineering, backend systems, web architecture, and security deep dives.{% endblock %}
 {% block og_title %}About — TushN101{% endblock %}
-{% block og_description %}About TushN101 — Developer, builder, and tech enthusiast writing about software engineering, backend systems, web architecture, and security deep dives.{% endblock %}
-{% block nav_about %} active{% endblock %}
+{% block og_description %}About Tushar (TushN101) — Developer, builder, and tech enthusiast writing about software engineering, backend systems, web architecture, and security deep dives.{% endblock %}
 
 {% block content %}
-<div class="page-col">
-    <div class="page-header">
-        <h1 class="page-title">About</h1>
-        <p class="page-sub">Developer, builder, and tech enthusiast.</p>
-    </div>
+<h1>About</h1>
+<p>Developer, systems builder, and security researcher.</p>
 
-    <div class="prose">
-        <p>Hey there! I'm Tushar (TushN101). Welcome to my personal site.</p>
+<p>Hey there! I'm Tushar (TushN101). Welcome to my personal site.</p>
 
-        <p>This is where I document projects, write technical notes, and share deep dives into things I'm building or tinkering with. I'm interested in software engineering, backend systems, web architecture, networks, and figuring out how things work under the hood.</p>
+<p>
+    I build backend services and tooling, explore network and API architecture, and publish
+    technical writeups and responsible disclosures. Currently {{ total_posts }} technical writeups
+    across {{ total_topics }} topics — covering CERT-In disclosures, API &amp; authentication audits,
+    cryptography, networking, mobile AppSec, and observability.
+</p>
 
-        <h2>What I Write About</h2>
-        <ul>
-            <li><strong>Software &amp; Web Development:</strong> Building applications, APIs, and modern tooling.</li>
-            <li><strong>Technical Deep Dives:</strong> Analyzing system architectures, protocols, and unexpected behaviors.</li>
-            <li><strong>Bug &amp; Vulnerability Breakdowns:</strong> Dissecting real-world implementation flaws and lessons learned.</li>
-            <li><strong>Experiments &amp; Scripts:</strong> Small tools, automation scripts, and workflow experiments.</li>
-        </ul>
+<hr>
 
-        <h2>Tools &amp; Tech Stack</h2>
-        <div class="chips">
-            <span class="chip static">Python</span>
-            <span class="chip static">JavaScript</span>
-            <span class="chip static">TypeScript</span>
-            <span class="chip static">Linux</span>
-            <span class="chip static">Web APIs</span>
-            <span class="chip static">Git</span>
-            <span class="chip static">Networking</span>
-            <span class="chip static">Docker</span>
-        </div>
+<h2>What I Write About</h2>
+<ul>
+    <li><strong>Software &amp; Web Development:</strong> Building applications, APIs, and modern tooling.</li>
+    <li><strong>Technical Deep Dives:</strong> Analyzing system architectures, protocols, and unexpected behaviors.</li>
+    <li><strong>Bug &amp; Vulnerability Breakdowns:</strong> Dissecting real-world implementation flaws and lessons learned, including coordinated disclosures via CERT-In and direct maintainer reports.</li>
+    <li><strong>Experiments &amp; Scripts:</strong> Small tools, automation scripts, and workflow experiments.</li>
+</ul>
 
-        <h2>Get in Touch</h2>
-        <p>If you'd like to talk tech, discuss a project, or just say hello, you can <a href="/contact">reach me here</a>.</p>
-    </div>
-</div>
+<hr>
+
+<h2>Tools &amp; Tech Stack</h2>
+<table class="data-table">
+    <thead>
+        <tr>
+            <th scope="col" class="col-area">Domain</th>
+            <th scope="col">Tools &amp; Technologies</th>
+        </tr>
+    </thead>
+    <tbody>
+        <tr>
+            <td class="col-area"><strong>Languages</strong></td>
+            <td class="cell-full">Python, JavaScript, TypeScript, C++</td>
+        </tr>
+        <tr>
+            <td class="col-area"><strong>Backend &amp; Systems</strong></td>
+            <td class="cell-full">FastAPI, Flask, Linux, Web APIs, Docker, Git</td>
+        </tr>
+        <tr>
+            <td class="col-area"><strong>Networking &amp; Observability</strong></td>
+            <td class="cell-full">TCP/IP &amp; Wireless Protocols, Prometheus, Grafana, Node Exporter</td>
+        </tr>
+    </tbody>
+</table>
+
+<hr>
+
+<h2>Explore &amp; Connect</h2>
+<p>
+    Browse <a href="/">all {{ total_posts }} posts on the home page</a> or <a href="/contact">get in touch</a>
+    if you'd like to talk tech, discuss a project, or share feedback.
+</p>
 {% endblock %}

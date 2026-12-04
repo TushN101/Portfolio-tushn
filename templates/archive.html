@@ -1,0 +1,75 @@
+{% extends "base.html" %}
+{% block title %}{% if active_topic %}{{ active_topic.label }} — Writing Archive — TushN101{% else %}Writing Archive — TushN101{% endif %}{% endblock %}
+{% block meta_description %}{% if active_topic %}{{ active_topic.description }}{% else %}Complete chronological archive of technical writeups, security research, and engineering guides by Tushar (TushN101).{% endif %}{% endblock %}
+{% block og_title %}{% if active_topic %}{{ active_topic.label }} — Writing Archive — TushN101{% else %}Writing Archive — TushN101{% endif %}{% endblock %}
+{% block og_description %}{% if active_topic %}{{ active_topic.description }}{% else %}Complete chronological archive of technical writeups, security research, and engineering guides by Tushar (TushN101).{% endif %}{% endblock %}
+
+{% block content %}
+<div itemscope itemtype="https://schema.org/CollectionPage">
+<h1 itemprop="name">{% if active_topic %}{{ active_topic.label }}{% else %}Writing Archive{% endif %}</h1>
+<p itemprop="description">
+    {% if active_topic %}
+        {{ active_topic.description }} ({{ filtered_count }} post{% if filtered_count != 1 %}s{% endif %})
+    {% else %}
+        All {{ total_posts }} technical notes, security writeups, and engineering guides in chronological order.
+    {% endif %}
+</p>
+
+<fieldset>
+    <legend>Filter by Topic</legend>
+    <nav class="topic-links" aria-label="Filter posts by topic">
+        {% if not active_topic %}<strong>[All ({{ total_posts }})]</strong>{% else %}<a href="/posts">All ({{ total_posts }})</a>{% endif %}
+        {% for topic, count in topic_counts %}
+        <span class="muted" aria-hidden="true">|</span>
+        {% if active_topic and active_topic.slug == topic.slug %}<strong>[{{ topic.label }} ({{ count }})]</strong>{% else %}<a href="/posts?topic={{ topic.slug }}">{{ topic.label }} ({{ count }})</a>{% endif %}
+        {% endfor %}
+    </nav>
+</fieldset>
+
+{% if grouped_posts|length > 1 %}
+<p>
+    <strong>Jump to year:</strong>
+    {% for year, _ in grouped_posts %}
+    <a href="#y{{ year }}">{{ year }}</a>{% if not loop.last %} | {% endif %}
+    {% endfor %}
+</p>
+{% endif %}
+
+{% if grouped_posts %}
+    {% for year, year_posts in grouped_posts %}
+    <section aria-labelledby="y{{ year }}">
+        <h2 id="y{{ year }}">{{ year }}</h2>
+        <table class="data-table">
+            <thead>
+                <tr>
+                    <th scope="col" class="col-date">Date</th>
+                    <th scope="col">Post</th>
+                    <th scope="col" class="col-topic">Topic</th>
+                    <th scope="col" class="col-time">Length</th>
+                    <th scope="col" class="col-action">Open</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for post in year_posts %}
+                <tr data-post-id="{{ post.id }}" data-category="{{ post.category }}">
+                    <td class="col-date"><time datetime="{{ post.date_iso }}">{{ post.date_iso }}</time></td>
+                    <td class="cell-main">
+                        <a href="/posts/{{ post.id }}"><strong>{{ post.title }}</strong></a>{% if post.featured %} <span class="muted">[Featured]</span>{% endif %}
+                        <div class="row-summary">{{ post.summary }}</div>
+                    </td>
+                    <td class="col-topic">
+                        <a href="/posts?topic={{ post.category }}">{{ topics[post.category].label if post.category in topics else post.tag }}</a>
+                    </td>
+                    <td class="col-time">{{ post.read_time }}</td>
+                    <td class="col-action"><a href="/posts/{{ post.id }}">Read post →</a></td>
+                </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </section>
+    {% endfor %}
+{% else %}
+    <p>No posts found in this topic yet. <a href="/posts">View all posts</a>.</p>
+{% endif %}
+</div>
+{% endblock %}

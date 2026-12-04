@@ -1,0 +1,101 @@
+{% extends "base.html" %}
+{% block title %}{{ post.title }} — TushN101{% endblock %}
+{% block meta_description %}{{ post.summary }}{% endblock %}
+{% block og_title %}{{ post.title }} — TushN101{% endblock %}
+{% block og_description %}{{ post.summary }}{% endblock %}
+{% block og_type %}article{% endblock %}
+{% block og_image %}{{ base_url }}{{ post.image if post.image else '/static/post8/grafana_flask_dashboard.png' }}{% endblock %}
+{% block twitter_image %}{{ base_url }}{{ post.image if post.image else '/static/post8/grafana_flask_dashboard.png' }}{% endblock %}
+
+{% block head_extra %}
+{% if newer_post %}<link rel="next" href="{{ base_url }}/posts/{{ newer_post.id }}">{% endif %}
+{% if older_post %}<link rel="prev" href="{{ base_url }}/posts/{{ older_post.id }}">{% endif %}
+{% endblock %}
+
+{% block structured_data %}
+<script type="application/ld+json">
+{
+  "@context": "https://schema.org",
+  "@type": "BlogPosting",
+  "headline": {{ post.title | tojson }},
+  "description": {{ post.summary | tojson }},
+  "author": {
+    "@type": "Person",
+    "name": "Tushar",
+    "alternateName": "TushN101"
+  },
+  "datePublished": {{ post.date_iso | tojson }},
+  {% if topic %}"articleSection": {{ topic.label | tojson }},{% endif %}
+  {% if post.image %}"image": {{ (base_url ~ post.image) | tojson }},{% endif %}
+  "mainEntityOfPage": {
+    "@type": "WebPage",
+    "@id": {{ (canonical_url or request.url|string) | tojson }}
+  }
+}
+</script>
+{% endblock %}
+
+{% block content %}
+<article data-post-id="{{ post.id }}" data-category="{{ post.category }}" itemscope itemtype="https://schema.org/BlogPosting">
+    <nav aria-label="Breadcrumb">
+        <a href="/">Home</a>{% if topic %} / <a href="/posts?topic={{ topic.slug }}">{{ topic.label }}</a>{% endif %} / Post #{{ post.id }}
+    </nav>
+
+    <header>
+        <h1 itemprop="headline">{{ post.title }}</h1>
+        <p>
+            <strong>Author:</strong> <span itemprop="author" itemscope itemtype="https://schema.org/Person"><span itemprop="name">Tushar (TushN101)</span></span> |
+            <strong>Published:</strong> <time datetime="{{ post.date_iso }}" itemprop="datePublished">{{ post.date_display }}</time> |
+            <strong>Topic:</strong> {% if topic %}<a href="/posts?topic={{ topic.slug }}" itemprop="articleSection">{{ topic.label }}</a>{% else %}{{ post.tag }}{% endif %} |
+            <strong>Length:</strong> {{ post.read_time }}{% if post.featured %} | <strong>[Featured]</strong>{% endif %}
+        </p>
+        <p class="article-deck" itemprop="description"><em>{{ post.summary }}</em></p>
+    </header>
+
+    {% if post.toc %}
+    <details>
+        <summary>Table of contents</summary>
+        <ol>
+            {% for anchor, heading in post.toc %}
+            <li><a href="#{{ anchor }}">{{ heading }}</a></li>
+            {% endfor %}
+        </ol>
+    </details>
+    {% endif %}
+
+    <hr>
+
+    <div class="article-body" itemprop="articleBody">
+        {% block article_body %}{% endblock %}
+    </div>
+
+    <hr>
+
+    <nav aria-label="Post navigation">
+        <table class="nav-table">
+            <tbody>
+                {% if newer_post %}
+                <tr>
+                    <th scope="row" class="col-topic">Newer post</th>
+                    <td><a href="/posts/{{ newer_post.id }}" rel="next">{{ newer_post.title }}</a> <span class="muted">({{ newer_post.date_iso }})</span></td>
+                </tr>
+                {% endif %}
+                {% if older_post %}
+                <tr>
+                    <th scope="row" class="col-topic">Older post</th>
+                    <td><a href="/posts/{{ older_post.id }}" rel="prev">{{ older_post.title }}</a> <span class="muted">({{ older_post.date_iso }})</span></td>
+                </tr>
+                {% endif %}
+                <tr>
+                    <th scope="row" class="col-topic">Browse</th>
+                    <td>
+                        <a href="/">← All posts</a>
+                        {% if topic %} | <a href="/posts?topic={{ topic.slug }}">More in {{ topic.label }}</a>{% endif %}
+                        | <a href="#top">Back to top</a>
+                    </td>
+                </tr>
+            </tbody>
+        </table>
+    </nav>
+</article>
+{% endblock %}

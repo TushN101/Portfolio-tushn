@@ -1,157 +1,58 @@
 {% extends "base.html" %}
-{% block title %}TushN101 — Tech Blog &amp; Engineering Notes{% endblock %}
-{% block meta_description %}Personal notes, technical deep dives &amp; engineering writeups on software engineering, API security, cryptography, and network protocols by TushN101.{% endblock %}
-{% block og_title %}TushN101 — Tech Blog &amp; Engineering Notes{% endblock %}
-{% block og_description %}Personal notes, technical deep dives &amp; engineering writeups on software engineering, API security, cryptography, and network protocols by TushN101.{% endblock %}
-{% block nav_home %} active{% endblock %}
+{% block title %}TushN101 — Portfolio &amp; Technical Writing{% endblock %}
 
 {% block content %}
-<div class="banner">
-    <span class="banner-tag">BLOG</span>
-    <span class="banner-text">Personal notes, technical deep dives &amp; engineering writeups.</span>
-    <a href="/contact" class="banner-link">Get in touch</a>
-</div>
+<section aria-labelledby="intro-heading">
+    <h1 id="intro-heading">Tushar (TushN101)</h1>
+    <p>Developer, systems builder, and security researcher — <a href="/about">about me</a>.</p>
+</section>
 
-<div class="layout">
-    <!-- Main Feed Column -->
-    <div class="feed-col">
-        <div class="tabs" id="feedTabs" role="tablist">
-            <button class="tab active" data-tab="all" role="tab" aria-selected="true">All Posts</button>
-            <button class="tab" data-tab="featured" role="tab" aria-selected="false">Featured</button>
-            <button class="tab" data-tab="deepdives" role="tab" aria-selected="false">Deep Dives</button>
+<hr>
+
+<section aria-labelledby="writing-heading">
+    <h2 id="writing-heading">Recent Posts ({{ total_posts }})</h2>
+    <table class="data-table">
+        <thead>
+            <tr>
+                <th scope="col" class="col-date">Date</th>
+                <th scope="col">Post</th>
+                <th scope="col" class="col-topic">Topic</th>
+                <th scope="col" class="col-time">Length</th>
+                <th scope="col" class="col-action">Open</th>
+            </tr>
+        </thead>
+        <tbody>
+            {% for post in posts %}
+            <tr data-post-id="{{ post.id }}" data-category="{{ post.category }}">
+                <td class="col-date"><time datetime="{{ post.date_iso }}">{{ post.date_iso }}</time></td>
+                <td class="cell-main">
+                    <a href="/posts/{{ post.id }}"><strong>{{ post.title }}</strong></a>{% if post.featured %} <span class="muted">[Featured]</span>{% endif %}
+                    <div class="row-summary">{{ post.summary }}</div>
+                </td>
+                <td class="col-topic">
+                    <a href="/posts?topic={{ post.category }}">{{ topics[post.category].label if post.category in topics else post.tag }}</a>
+                </td>
+                <td class="col-time">{{ post.read_time }}</td>
+                <td class="col-action"><a href="/posts/{{ post.id }}">Read post →</a></td>
+            </tr>
+            {% endfor %}
+        </tbody>
+    </table>
+</section>
+
+<hr>
+
+<section aria-labelledby="topics-heading">
+    <h2 id="topics-heading">Topics</h2>
+    <fieldset>
+        <legend>Filter by Topic</legend>
+        <div class="topic-links">
+            <a href="/posts">All ({{ total_posts }})</a>
+            {% for topic, count in topic_counts %}
+            <span class="muted" aria-hidden="true">|</span>
+            <a href="/posts?topic={{ topic.slug }}">{{ topic.label }} ({{ count }})</a>
+            {% endfor %}
         </div>
-
-        <div id="feed" class="feed">
-            {% if posts %}
-                {% for post in posts %}
-                <article class="post" data-id="{{ post[0] }}" data-category="{{ post[8] if post|length > 8 else '' }}" data-featured="{{ 'true' if post|length > 7 and post[7] else 'false' }}">
-                    <div class="post-body">
-                        <div class="post-meta">
-                            <span class="m-ico">TN</span>
-                            <b>TushN101</b>
-                            <span class="dim">·</span>
-                            <span class="dim">{{ post[3] }}</span>
-                            {% if post|length > 4 and post[4] %}
-                            <span class="chip-mini">{{ post[4] }}</span>
-                            {% endif %}
-                        </div>
-                        <h2 class="post-title">
-                            <a href="/posts/{{ post[0] }}" class="post-title-link">{{ post[1] }}</a>
-                        </h2>
-                        <p class="post-sub">{{ post[2] }}</p>
-                        <div class="post-foot">
-                            <div class="post-stats">
-                                <span class="stat">
-                                    {% if post|length > 7 and post[7] %}<span class="star" title="Featured Post">★</span>{% endif %}
-                                    {{ post[5] if post|length > 5 else '5 min read' }}
-                                </span>
-                                <span class="stat read-more-stat">
-                                    <a href="/posts/{{ post[0] }}" class="read-more-link">Read post <i>→</i></a>
-                                </span>
-                            </div>
-                            <div class="post-actions">
-                                <button type="button" class="icon-btn-sm btn-copy-post" data-url="/posts/{{ post[0] }}" title="Copy link" aria-label="Copy link to {{ post[1] }}">
-                                    <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg>
-                                </button>
-                            </div>
-                        </div>
-                    </div>
-                    {% if post|length > 6 and post[6] %}
-                    <a href="/posts/{{ post[0] }}" class="post-thumb" tabindex="-1" aria-hidden="true">
-                        <img src="{{ post[6] }}" alt="{{ post[1] }}" loading="lazy" width="112" height="112">
-                    </a>
-                    {% else %}
-                    <a href="/posts/{{ post[0] }}" class="post-thumb post-thumb--glyph" tabindex="-1" aria-hidden="true">
-                        <svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-                    </a>
-                    {% endif %}
-                </article>
-                {% endfor %}
-            {% endif %}
-        </div>
-
-        <p class="empty" id="emptyMsg" hidden>No posts found in this section.</p>
-    </div>
-
-    <!-- Right Sidebar Column -->
-    <aside class="right-col">
-        <div class="write-card">
-            <div class="write-card-top">
-                <div class="write-card-paper">
-                    <span class="plus-circle">TN</span>
-                    <span class="write-placeholder">Code, systems, &amp; notes.</span>
-                </div>
-            </div>
-            <div class="write-card-body">
-                <h3>TushN101</h3>
-                <p class="write-card-desc">Personal tech blog where I publish notes, technical writeups, and deep dives on software development, tech experiments, and engineering.</p>
-                <div class="write-card-links">
-                    <a href="/posts/8">Prometheus &amp; Grafana Observability <i>↗</i></a>
-                    <a href="/posts/7">Master API Key Exposure Writeup <i>↗</i></a>
-                    <a href="/posts/2">College Wi-Fi Security Research <i>↗</i></a>
-                    <a href="/about">About this blog <i>↗</i></a>
-                    <a href="/contact">Get in touch <i>↗</i></a>
-                </div>
-            </div>
-        </div>
-
-        <div class="picks">
-            <h4>Featured Posts</h4>
-            <div class="picks-list">
-                <a href="/posts/8" class="pick">
-                    <div class="pick-meta">
-                        <span class="m-ico">TN</span>
-                        <b>TushN101</b>
-                        <span class="dim">in</span>
-                        <span>Web &amp; APIs</span>
-                    </div>
-                    <div class="pick-title">Building Full-Stack Observability with Prometheus &amp; Grafana</div>
-                    <div class="pick-date"><span class="star">★</span> November 22, 2026 · 8 min read</div>
-                </a>
-                <a href="/posts/7" class="pick">
-                    <div class="pick-meta">
-                        <span class="m-ico">TN</span>
-                        <b>TushN101</b>
-                        <span class="dim">in</span>
-                        <span>Web &amp; APIs</span>
-                    </div>
-                    <div class="pick-title">Master API Key Exposure: Infrastructure-Wide Compromise</div>
-                    <div class="pick-date"><span class="star">★</span> March 31, 2026 · 7 min read</div>
-                </a>
-                <a href="/posts/6" class="pick">
-                    <div class="pick-meta">
-                        <span class="m-ico">TN</span>
-                        <b>TushN101</b>
-                        <span class="dim">in</span>
-                        <span>Cryptography</span>
-                    </div>
-                    <div class="pick-title">Encrypted File Sharing Website Vulnerability</div>
-                    <div class="pick-date"><span class="star">★</span> February 14, 2026 · 5 min read</div>
-                </a>
-                <a href="/posts/1" class="pick">
-                    <div class="pick-meta">
-                        <span class="m-ico">TN</span>
-                        <b>TushN101</b>
-                        <span class="dim">in</span>
-                        <span>Bug Analysis</span>
-                    </div>
-                    <div class="pick-title">Critical Information Disclosure Bug in Government Site</div>
-                    <div class="pick-date"><span class="star">★</span> November 29, 2025 · 4 min read</div>
-                </a>
-            </div>
-        </div>
-
-        <div class="topics-section">
-            <h4>Topics</h4>
-            <div class="chips">
-                <button type="button" class="chip static topic-filter-chip" data-topic-filter="api">Web &amp; APIs</button>
-                <button type="button" class="chip static topic-filter-chip" data-topic-filter="crypto">Cryptography</button>
-                <button type="button" class="chip static topic-filter-chip" data-topic-filter="network">Networking</button>
-                <button type="button" class="chip static topic-filter-chip" data-topic-filter="disclosure">Bug Analysis</button>
-                <button type="button" class="chip static topic-filter-chip" data-topic-filter="mobile">Mobile Apps</button>
-                <button type="button" class="chip static topic-filter-chip" data-topic-filter="all">All Topics</button>
-            </div>
-        </div>
-    </aside>
-</div>
+    </fieldset>
+</section>
 {% endblock %}

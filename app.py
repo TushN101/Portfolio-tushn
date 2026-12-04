@@ -1,15 +1,27 @@
+"""FastAPI entrypoint for TushN101 personal portfolio and technical blog."""
+
 import os
 from pathlib import Path
 from typing import Optional
 
 from dotenv import load_dotenv
 from fastapi import BackgroundTasks, FastAPI, Request, Response
-from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse
+from fastapi.responses import FileResponse, HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 import jinja2
 from starlette.background import BackgroundTask
 from starlette.concurrency import run_in_threadpool
 from starlette.templating import Jinja2Templates
+
+from posts import (
+    POSTS,
+    TOPICS,
+    filter_posts,
+    get_adjacent_posts,
+    get_post,
+    get_topic_counts,
+    group_posts_by_year,
+)
 
 try:
     from supabase import Client, create_client
@@ -17,12 +29,10 @@ except ImportError:
     Client = None
     create_client = None
 
-# Load environment variables
 load_dotenv()
 
 BASE_DIR = Path(__file__).resolve().parent
 
-# Initialize Supabase client
 supabase_url = os.environ.get("SUPABASE_URL")
 supabase_key = os.environ.get("SUPABASE_KEY")
 
@@ -34,6 +44,7 @@ if supabase_url and supabase_key and create_client is not None:
         print(f"[Warning] Failed to initialize Supabase client: {e}")
 
 project_slug = "blog"
+CONTACT_EMAIL = "tushn4u@gmail.com"
 
 
 def get_base_url(request: Request) -> str:
@@ -64,36 +75,30 @@ def send_supabase_log(visited_route: str, remote_ip: str, remote_ua: str) -> Non
 
 
 async def log_visitor_task(visited_route: str, remote_ip: str, remote_ua: str) -> None:
-    """Async background task that runs the synchronous Supabase .execute()
-    in a threadpool so it does not block the async event loop."""
+    """Run synchronous Supabase logging in a threadpool without blocking the event loop."""
     await run_in_threadpool(send_supabase_log, visited_route, remote_ip, remote_ua)
 
 
 def should_track_request(path: str) -> bool:
-    """Check whether the request path should be logged.
-    Excludes static assets, /favicon.ico, /robots.txt, and /sitemap.xml."""
-    if path in ("/favicon.ico", "/robots.txt", "/sitemap.xml"):
-        return False
-    if path.endswith(("/favicon.ico", "/robots.txt", "/sitemap.xml")):
+    """Exclude static assets and crawler files from visitor logs."""
+    excluded = ("/favicon.ico", "/robots.txt", "/sitemap.xml")
+    if path in excluded or path.endswith(excluded):
         return False
     if "static" in path or path.startswith("/static"):
         return False
     return True
 
 
-# Initialize FastAPI application
 app = FastAPI(title="TushN101")
 
-# Mount static files
 app.mount("/static", StaticFiles(directory=str(BASE_DIR / "static")), name="static")
 
-# Configure Jinja2 templates
 templates = Jinja2Templates(directory=str(BASE_DIR / "templates"))
 
 
-# Flask-compatible url_for helper in Jinja2 templates (supports filename='...')
 @jinja2.pass_context
 def custom_url_for(context: dict, name: str, /, **path_params):
+    """Bridge Flask-style url_for('static', filename=...) calls to FastAPI/Starlette."""
     request = context.get("request")
     if name == "static" and "filename" in path_params and "path" not in path_params:
         path_params["path"] = path_params.pop("filename")
@@ -104,12 +109,12 @@ def custom_url_for(context: dict, name: str, /, **path_params):
 
 templates.env.globals["url_for"] = custom_url_for
 templates.env.globals["get_base_url"] = get_base_url
+templates.env.globals["topics"] = TOPICS
 
 
 @app.middleware("http")
 async def analytics_middleware(request: Request, call_next):
-    """Global HTTP middleware for visitor analytics (FastAPI equivalent of Flask's before_request).
-    Uses BackgroundTasks so Supabase logging executes after the response is sent."""
+    """Global HTTP middleware for non-blocking visitor analytics via BackgroundTasks."""
     response = await call_next(request)
 
     try:
@@ -126,7 +131,6 @@ async def analytics_middleware(request: Request, call_next):
             )
             remote_ua = request.headers.get("user-agent") or ""
 
-            # Ensure background tasks container is initialized on the response
             if response.background is None:
                 response.background = BackgroundTasks()
             elif isinstance(response.background, BackgroundTask) and not isinstance(
@@ -145,120 +149,50 @@ async def analytics_middleware(request: Request, call_next):
     return response
 
 
-# Structured post data: (id, title, preview, date, tag, read_time, thumb, featured, category)
-posts_data = [
-    (
-        8,
-        "Building Full-Stack Observability with Prometheus & Grafana",
-        "A practical hands-on guide to instrumenting Python web applications, capturing host telemetry with Node Exporter, building Grafana dashboards, and configuring proactive alert rules.",
-        "November 22, 2026",
-        "DevOps & Observability",
-        "8 min read",
-        "/static/post8/grafana_flask_dashboard.png",
-        True,
-        "api",
-    ),
-    (
-        7,
-        "Master API Key Exposure in Website Builder",
-        "Discovered an exposed super-admin API key in client-side requests, enabling full administrative access to user PII, credentials, and site configurations.",
-        "March 31, 2026",
-        "Broken Authentication",
-        "7 min read",
-        "/static/post7/image_with_apikey.png",
-        True,
-        "api",
-    ),
-    (
-        6,
-        "Encrypted File Sharing Website Vulnerability",
-        "Found a bug in the implementation of file encryption leading to full exposure of files shared online.",
-        "February 14, 2026",
-        "Cryptography",
-        "5 min read",
-        "/static/post6/poc.png",
-        True,
-        "crypto",
-    ),
-    (
-        1,
-        "Critical Information Disclosure Bug in Government Site",
-        "Found a debug mode leaking sensitive site data including source code and environment variables. Reported to CERT-In.",
-        "November 29, 2025",
-        "CERT-In Disclosure",
-        "4 min read",
-        "/static/post1/dashboard_image_1.png",
-        True,
-        "disclosure",
-    ),
-    (
-        2,
-        "College Wi-Fi Security Research: Evaluating MAC-Based Access Controls",
-        "An investigation into campus network access control mechanisms, examining the security limitations of MAC address filtering in enterprise wireless environments.",
-        "November 24, 2025",
-        "Network Security",
-        "6 min read",
-        "/static/post2/tool_action.png",
-        False,
-        "network",
-    ),
-    (
-        3,
-        "Exposed Corporate Data on File Sharing Platform",
-        "Identified unauthenticated API endpoints in a file-sharing service, assessing the impact of exposed enterprise credentials and coordinating responsible disclosure.",
-        "July 28, 2024",
-        "API Security",
-        "5 min read",
-        "/static/post3/output.png",
-        False,
-        "api",
-    ),
-    (
-        4,
-        "Security Assessment of University Mobile App",
-        "Static analysis of an educational mobile application identified hardcoded signing secrets, unauthenticated database endpoints, and cleartext communications.",
-        "August 15, 2024",
-        "Mobile AppSec",
-        "5 min read",
-        "",
-        False,
-        "mobile",
-    ),
-    (
-        5,
-        "Public Directory Exposure on Government Website",
-        "Discovered a publicly accessible directory exposing WordPress configuration and database credentials.",
-        "June 10, 2024",
-        "CERT-In Disclosure",
-        "4 min read",
-        "/static/post5/directory_listing.png",
-        False,
-        "disclosure",
-    ),
-]
-
-POST_DATES = {
-    8: "2026-11-22",
-    7: "2026-03-31",
-    6: "2026-02-14",
-    1: "2025-11-29",
-    2: "2025-11-24",
-    3: "2024-07-28",
-    4: "2024-08-15",
-    5: "2024-06-10",
-}
-
-
 @app.get("/")
-async def index(request: Request):
+async def index(request: Request, topic: Optional[str] = None):
+    if topic and topic in TOPICS:
+        return RedirectResponse(url=f"/posts?topic={topic}", status_code=302)
+
     base_url = get_base_url(request)
     return templates.TemplateResponse(
         request=request,
         name="index.html",
         context={
-            "posts": posts_data,
+            "posts": POSTS,
+            "total_posts": len(POSTS),
+            "topic_counts": get_topic_counts(),
             "base_url": base_url,
             "canonical_url": f"{base_url}/",
+            "active_nav": "home",
+        },
+    )
+
+
+@app.get("/posts")
+async def archive(request: Request, topic: Optional[str] = None):
+    base_url = get_base_url(request)
+    active_topic = TOPICS.get(topic) if topic else None
+    filtered = filter_posts(active_topic.slug if active_topic else None)
+    grouped = group_posts_by_year(filtered)
+    canonical_url = (
+        f"{base_url}/posts?topic={active_topic.slug}"
+        if active_topic
+        else f"{base_url}/posts"
+    )
+
+    return templates.TemplateResponse(
+        request=request,
+        name="archive.html",
+        context={
+            "grouped_posts": grouped,
+            "total_posts": len(POSTS),
+            "filtered_count": len(filtered),
+            "active_topic": active_topic,
+            "topic_counts": get_topic_counts(),
+            "base_url": base_url,
+            "canonical_url": canonical_url,
+            "active_nav": "posts",
         },
     )
 
@@ -270,8 +204,11 @@ async def about(request: Request):
         request=request,
         name="about.html",
         context={
+            "total_posts": len(POSTS),
+            "total_topics": len(TOPICS),
             "base_url": base_url,
             "canonical_url": f"{base_url}/about",
+            "active_nav": "about",
         },
     )
 
@@ -285,108 +222,71 @@ async def contact(request: Request):
         context={
             "base_url": base_url,
             "canonical_url": f"{base_url}/contact",
+            "active_nav": "contact",
+            "email_revealed": False,
+            "contact_email": "",
         },
     )
 
 
+@app.post("/contact")
+async def contact_reveal(request: Request):
+    """Reveal email address on explicit form submission without requiring JavaScript."""
+    base_url = get_base_url(request)
+    response = templates.TemplateResponse(
+        request=request,
+        name="contact.html",
+        context={
+            "base_url": base_url,
+            "canonical_url": f"{base_url}/contact",
+            "active_nav": "contact",
+            "email_revealed": True,
+            "contact_email": CONTACT_EMAIL,
+        },
+    )
+    response.headers["Cache-Control"] = "no-store"
+    return response
+
+
 @app.get("/posts/{id:int}")
 async def post_detail(request: Request, id: int):
-    post = next((p for p in posts_data if p[0] == id), None)
+    post = get_post(id)
+    if post is None:
+        return HTMLResponse(content="Post not found.", status_code=404)
+
     base_url = get_base_url(request)
     canonical_url = f"{base_url}/posts/{id}"
+    newer_post, older_post = get_adjacent_posts(id)
+    topic = TOPICS.get(post.category)
+
     try:
         return templates.TemplateResponse(
             request=request,
             name=f"posts/post{id}.html",
             context={
                 "post": post,
+                "topic": topic,
+                "newer_post": newer_post,
+                "older_post": older_post,
                 "base_url": base_url,
                 "canonical_url": canonical_url,
+                "active_nav": "posts",
             },
         )
-    except Exception:
-        return HTMLResponse(content="Invalid Post", status_code=404)
+    except jinja2.TemplateNotFound:
+        return HTMLResponse(content="Post not found.", status_code=404)
 
 
-@app.get("/robots.txt", response_class=PlainTextResponse)
-async def robots(request: Request):
-    base_url = get_base_url(request)
-    content = f"""User-agent: *
-Allow: /
-
-# Standard Search Crawlers
-User-agent: Googlebot
-Allow: /
-
-User-agent: Bingbot
-Allow: /
-
-User-agent: Slurp
-Allow: /
-
-User-agent: DuckDuckBot
-Allow: /
-
-User-agent: Baiduspider
-Allow: /
-
-User-agent: YandexBot
-Allow: /
-
-Sitemap: {base_url}/sitemap.xml
-"""
-    return PlainTextResponse(content=content, media_type="text/plain")
+@app.get("/robots.txt", include_in_schema=False)
+async def robots():
+    """Serve static/robots.txt directly from disk."""
+    return FileResponse(BASE_DIR / "static" / "robots.txt", media_type="text/plain")
 
 
-@app.get("/sitemap.xml")
-async def sitemap(request: Request):
-    base_url = get_base_url(request)
-
-    pages = [
-        {
-            "loc": f"{base_url}/",
-            "changefreq": "weekly",
-            "priority": "1.0",
-            "lastmod": "2026-03-31",
-        },
-        {
-            "loc": f"{base_url}/about",
-            "changefreq": "monthly",
-            "priority": "0.8",
-            "lastmod": "2026-03-31",
-        },
-        {
-            "loc": f"{base_url}/contact",
-            "changefreq": "monthly",
-            "priority": "0.7",
-            "lastmod": "2026-03-31",
-        },
-    ]
-
-    for p in posts_data:
-        pid = p[0]
-        pages.append({
-            "loc": f"{base_url}/posts/{pid}",
-            "changefreq": "monthly",
-            "priority": "0.9",
-            "lastmod": POST_DATES.get(pid, "2026-03-31"),
-        })
-
-    xml_lines = [
-        '<?xml version="1.0" encoding="UTF-8"?>',
-        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
-    ]
-    for page in pages:
-        xml_lines.append("  <url>")
-        xml_lines.append(f"    <loc>{page['loc']}</loc>")
-        xml_lines.append(f"    <lastmod>{page['lastmod']}</lastmod>")
-        xml_lines.append(f"    <changefreq>{page['changefreq']}</changefreq>")
-        xml_lines.append(f"    <priority>{page['priority']}</priority>")
-        xml_lines.append("  </url>")
-    xml_lines.append("</urlset>")
-
-    xml_content = "\n".join(xml_lines)
-    return Response(content=xml_content, media_type="application/xml")
+@app.get("/sitemap.xml", include_in_schema=False)
+async def sitemap():
+    """Serve static/sitemap.xml directly from disk."""
+    return FileResponse(BASE_DIR / "static" / "sitemap.xml", media_type="application/xml")
 
 
 @app.get("/favicon.ico", include_in_schema=False)

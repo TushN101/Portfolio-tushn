@@ -1,31 +1,27 @@
 {% extends "base.html" %}
 {% block title %}Contact — TushN101{% endblock %}
-{% block meta_description %}Get in touch with TushN101 for security discussions, collaboration, questions, or feedback on technical writeups.{% endblock %}
+{% block meta_description %}Get in touch with Tushar (TushN101) for security discussions, collaboration, questions, or feedback on technical writeups.{% endblock %}
 {% block og_title %}Contact — TushN101{% endblock %}
-{% block og_description %}Get in touch with TushN101 for security discussions, collaboration, questions, or feedback on technical writeups.{% endblock %}
-{% block nav_contact %} active{% endblock %}
+{% block og_description %}Get in touch with Tushar (TushN101) for security discussions, collaboration, questions, or feedback on technical writeups.{% endblock %}
 
 {% block content %}
-<div class="page-col">
-    <div class="page-header">
-        <h1 class="page-title">Contact</h1>
-        <p class="page-sub">You can reach me directly via email below.</p>
-    </div>
+<h1>Contact</h1>
+<p>You can reach me directly via email below.</p>
 
-    <div class="contact-card">
-        <p class="contact-desc">
-            Have a question, feedback on a post, or want to connect? Click below to reveal my email address.
-        </p>
+<p>
+    Have a question, feedback on a post, or want to connect? Use the button below to reveal my email address.
+</p>
 
-        <div class="email-reveal-wrapper">
-            <div class="email-reveal-container" id="emailRevealContainer">
-                <button type="button" class="pill-btn pill-btn--reveal" id="btnRevealEmail">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></svg>
-                    <span>Click to reveal email</span>
-                </button>
-            </div>
-            <p class="email-anti-bot-note">Email is hidden to protect against automated web crawlers.</p>
-        </div>
-    </div>
-</div>
+<fieldset>
+    <legend>Email</legend>
+    {% if email_revealed %}
+    <p><strong>Address:</strong> <a href="mailto:{{ contact_email }}">{{ contact_email }}</a></p>
+    <p class="muted">Displayed via explicit form submission to deter passive crawlers.</p>
+    {% else %}
+    <form method="post" action="/contact">
+        <button type="submit" class="primary-btn">Reveal email address</button>
+    </form>
+    <p class="muted">Email is hidden on initial page load to protect against automated harvesters (works without JavaScript).</p>
+    {% endif %}
+</fieldset>
 {% endblock %}

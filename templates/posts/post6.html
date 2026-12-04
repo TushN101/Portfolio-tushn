@@ -1,170 +1,89 @@
-{% extends "base.html" %}
-{% block title %}Encrypted File Sharing Website Vulnerability — TushN101{% endblock %}
-{% block meta_description %}Found a bug in the implementation of file encryption leading to full exposure of files shared online.{% endblock %}
-{% block og_title %}Encrypted File Sharing Website Vulnerability — TushN101{% endblock %}
-{% block og_description %}Found a bug in the implementation of file encryption leading to full exposure of files shared online.{% endblock %}
-{% block og_image %}{{ base_url }}/static/post6/poc.png{% endblock %}
-{% block twitter_image %}{{ base_url }}/static/post6/poc.png{% endblock %}
-{% block body_class %}is-reading{% endblock %}
+{% extends "post_base.html" %}
+{% block article_body %}
+<h2>Background</h2>
+<p>
+    If you haven't read the <a href="/posts/3">previous writeup</a>, the short version is: the PocketBase API
+    behind this file sharing platform was completely open. No authentication, no access rules — one curl command
+    and you had every file ever uploaded.
+</p>
+<p>
+    After that report, the developer got to work. The main fix was encryption: files would now be encrypted
+    using the access code assigned to them before being stored on the server. The server would only ever hold
+    encrypted blobs. On paper, a solid response.
+</p>
 
-{% block structured_data %}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BlogPosting",
-  "headline": "Encrypted File Sharing Website Vulnerability",
-  "description": "Found a bug in the implementation of file encryption leading to full exposure of files shared online.",
-  "author": {
-    "@type": "Person",
-    "name": "TushN101"
-  },
-  "datePublished": "2026-02-14",
-  "image": "{{ base_url }}/static/post6/poc.png",
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": "{{ canonical_url or request.url }}"
-  }
-}
-</script>
-{% endblock %}
+<h2>Back to Square One — Almost</h2>
+<p>
+    I ran my old script against the updated platform. It could still list files and see their names — a minor
+    PII leak, but not much else. The real problem was that every download was coming back as an encrypted blob.
+    Useless without the code. The contents were now genuinely hidden.
+</p>
+<p>
+    I started digging through the frontend source code to figure out what was happening — maybe files were
+    being zipped, maybe it was streaming data differently. The developer had privated the repo after the
+    previous exploit, so I only had what was visible in the browser. I fed some of that to Gemini to help
+    make sense of it. It pointed towards encryption, which I confirmed by testing an actual download.
+</p>
+<p>
+    I poked around for other weaknesses for a while and came up empty. Then I took a closer look at the
+    raw API response.
+</p>
 
-{% block content %}
+<h2>Noticing the Hash Field</h2>
 
-<article class="piece" itemscope itemtype="https://schema.org/BlogPosting">
-    <div class="piece-layout">
-    <div class="piece-main">
-    <header class="piece-hero">
-        <div class="article-meta">
-            <span class="chip static">Cryptography</span>
-            <span class="dim">·</span>
-            <span>February 19, 2026</span>
-        </div>
-        <h1 class="piece-hero__title" itemprop="headline">Encrypted File Sharing Website Vulnerability</h1>
-        <p class="piece-hero__deck" itemprop="description">Found a bug in the implementation of file encryption leading to full exposure of files shared online.</p>
-        <div class="author-row">
-            <div class="avatar avatar-me">TN</div>
-            <div class="author-info">
-                <span class="author-name">TushN101</span>
-                <span class="author-sub">Cryptography &amp; Low Entropy · 5 min read</span>
-            </div>
-        </div>
-        <div class="action-bar">
-            <div class="action-left">
-                <a href="/" class="back-link">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>All research</span>
-                </a>
-            </div>
-            <div class="action-right">
-                <button type="button" class="action-btn btn-copy-post" data-url="/posts/6" title="Copy link">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
-                    <span>Copy link</span>
-                </button>
-            </div>
-        </div>
-    </header>
-    <div class="piece__flow">
-        <div class="prose">
+<figure>
+    <img src="/static/post6/api_leak.png" alt="API response showing a new hash field in the file records" loading="lazy" decoding="async">
+    <figcaption>API response — a new <code>unique</code> field had appeared in every file record</figcaption>
+</figure>
 
-    <h2>Background</h2>
-    <p>
-        If you haven't read the <a href="/posts/3">previous writeup</a>, the short version is: the PocketBase API
-        behind this file sharing platform was completely open. No authentication, no access rules one curl command
-        and you had every file ever uploaded.
-    </p>
-    <p>
-        After that report, the developer got to work. The main fix was encryption files would now be encrypted
-        using the access code assigned to them before being stored on the server. The server would only ever hold
-        encrypted blobs. On paper, a solid response.
-    </p>
+<p>
+    There was a field in the listing that wasn't there before: <code>unique</code>. My first assumption was
+    that it was a checksum for file integrity verification, something like that. It wasn't. I uploaded
+    a test file and compared the hash against the file contents. No match.
+</p>
+<p>
+    So I tried something else. I uploaded another file, noted the code I received, calculated the hash of that code,
+    and checked which hash was stored. It matched the hash of the code. The developer was storing a hash of each
+    file's access code in the public API response — most likely so the frontend could verify a user's input quickly
+    without the server having to attempt a full decryption every time someone guessed wrong.
+</p>
+<p>
+    The moment I confirmed that, the rest was obvious.
+</p>
 
-    <h2>Back to Square One  Almost</h2>
-    <p>
-        I ran my old script against the updated platform. It could still list files and see their names a minor
-        PII leak, but not much else. The real problem was that every download was coming back as an encrypted blob.
-        Useless without the code. The contents were now genuinely hidden.
-    </p>
-    <p>
-        I started digging through the frontend source code to figure out what was happening maybe files were
-        being zipped, maybe it was streaming data differently. The developer had privated the repo after the
-        previous exploit, so I only had what was visible in the browser. I fed some of that to Gemini to help
-        make sense of it. It pointed towards encryption, which I confirmed by testing an actual download.
-    </p>
-    <p>
-        I poked around for other weaknesses for a while and came up empty. Then I took a closer look at the
-        raw API response.
-    </p>
+<h2>The Exploit</h2>
+<p>
+    Hashes aren't reversible, but the input space here is tiny. Access codes are 4 digits. That's 10,000
+    possible values, from 0000 to 9999. Building a lookup table of every possible hash takes milliseconds.
+</p>
+<p>
+    I got AI to write the script. I honestly expected the table generation to take a noticeable amount of
+    time. It finished before I could even check if it was running. From there it was just combining this
+    with my old listing script: pull all file records from the API, grab the stored hash for each one, look
+    it up in the table, recover the code, use the code to decrypt the file.
+</p>
 
-    <h2>Noticing the Hash Field</h2>
+<figure>
+    <img src="/static/post6/poc.png" alt="Dashboard showing all files with recovered codes and download buttons" loading="lazy" decoding="async">
+    <figcaption>Every file on the platform — codes recovered, files decrypted, download ready</figcaption>
+</figure>
 
-    <figure class="post-figure">
-        <img src="/static/post6/api_leak.png" alt="API response showing a new hash field in the file records">
-        <figcaption>API response a new <code>unqiue</code> field had appeared in every file record</figcaption>
-    </figure>
+<p>
+    Every "encrypted" file on the platform was fully recoverable. The encryption itself was real — the key
+    management was the problem. If the hash of your key is sitting in a public API response and the key is
+    a 4-digit number, we don't have encryption.
+</p>
 
-    <p>
-        There was a field in the listing that wasn't there before: <code>unique</code>. My first assumption was
-        that it was a checksum of the file integrity verification, something like that. It wasn't. I uploaded
-        a test file and compared the hash against the file contents. No match.
-    </p>
-    <p>
-        So I tried something else. I uploaded another file, noted the code I received, calculated the hash of that code, and checked which hash was stored.It matched the hash of the code. The developer was storing a hash of each file's access code in the
-        public API response most likely so the frontend could verify a user's input quickly without the server
-        having to attempt a full decryption every time someone guessed wrong.
-    </p>
-    <p>
-        The moment I confirmed that, the rest was obvious.
-    </p>
-
-    <h2>The Exploit</h2>
-    <p>
-        Hashes aren't reversible , but the input space here is tiny. Access codes are 4 digits. That's 10,000
-        possible values, from 0000 to 9999. Building a lookup table of every possible hash takes milliseconds.
-    </p>
-    <p>
-        I got AI to write the script. I honestly expected the table generation to take a noticeable amount of
-        time. It finished before I could even check if it was running. From there it was just combining this
-        with my old listing script: pull all file records from the API, grab the stored hash for each one, look
-        it up in the table, recover the code, use the code to decrypt the file.
-    </p>
-
-    <figure class="post-figure">
-        <img src="/static/post6/poc.png" alt="Dashboard showing all files with recovered codes and download buttons">
-        <figcaption>Every file on the platform codes recovered, files decrypted, download ready</figcaption>
-    </figure>
-
-    <p>
-        Every "encrypted" file on the platform was fully recoverable. The encryption itself was real , the key
-        management was the problem. If the hash of your key is sitting in a public API response and the key is
-        a 4-digit number, we don't have encryption.
-    </p>
-
-    <h2>What Changed After</h2>
-    <p>
-        The developer has since pushed further fixes:
-    </p>
-    <ul>
-        <li><strong>Row-Level Security (RLS)</strong> files can no longer be bulk-listed; a specific identifier is now required to look up any individual record</li>
-        <li><strong>File History</strong>  users can now manually delete their own uploaded files</li>
-        <li><strong>Infrastructure hardening</strong>  moving off the free PocketHost tier to something with proper CORS and Nginx shielding</li>
-    </ul>
-    <p>
-        The developer has done really great work. I’ve reported few bugs on this website, and I think it’s time for me to step back now. Wishing the developer all the best.    </p>
-
-        </div>
-    </div>
-
-    <footer class="piece-foot">
-        <a href="/" class="piece-foot__back">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Back to all writeups</span>
-        </a>
-        <button type="button" class="pill-btn btn-copy-post" data-url="/posts/6">
-            <span>Share writeup</span>
-        </button>
-    </footer>
-    </div>
-    </div>
-</article>
-
+<h2>What Changed After</h2>
+<p>
+    The developer has since pushed further fixes:
+</p>
+<ul>
+    <li><strong>Row-Level Security (RLS):</strong> files can no longer be bulk-listed; a specific identifier is now required to look up any individual record</li>
+    <li><strong>File History:</strong> users can now manually delete their own uploaded files</li>
+    <li><strong>Infrastructure hardening:</strong> moving off the free PocketHost tier to something with proper CORS and Nginx shielding</li>
+</ul>
+<p>
+    The developer has done really great work. I've reported a few bugs on this website, and I think it's time for me to step back now. Wishing the developer all the best.
+</p>
 {% endblock %}

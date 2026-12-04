@@ -1,236 +1,151 @@
-{% extends "base.html" %}
-{% block title %}Master API Key Exposure: Infrastructure-Wide Compromise — TushN101{% endblock %}
-{% block meta_description %}Discovery of an exposed super-admin API key in client-side requests, enabling administrative access to user PII, credentials, and storefront configurations.{% endblock %}
-{% block og_title %}Master API Key Exposure: Infrastructure-Wide Compromise — TushN101{% endblock %}
-{% block og_description %}Discovery of an exposed super-admin API key in client-side requests, enabling administrative access to user PII, credentials, and storefront configurations.{% endblock %}
-{% block og_image %}{{ base_url }}/static/post7/image_with_apikey.png{% endblock %}
-{% block twitter_image %}{{ base_url }}/static/post7/image_with_apikey.png{% endblock %}
-{% block body_class %}is-reading{% endblock %}
+{% extends "post_base.html" %}
+{% block article_body %}
+<aside class="post-note">
+    <p><strong>Disclaimer:</strong> The API key shown in the screenshots and blog post has since been rotated and is included solely for demonstration and educational purposes.</p>
+</aside>
 
-{% block structured_data %}
-<script type="application/ld+json">
-{
-  "@context": "https://schema.org",
-  "@type": "BlogPosting",
-  "headline": "Master API Key Exposure: Infrastructure-Wide Compromise",
-  "description": "Discovery of an exposed super-admin API key in client-side requests, enabling administrative access to user PII, credentials, and storefront configurations.",
-  "author": {
-    "@type": "Person",
-    "name": "TushN101"
-  },
-  "datePublished": "2026-03-31",
-  "image": "{{ base_url }}/static/post7/image_with_apikey.png",
-  "mainEntityOfPage": {
-    "@type": "WebPage",
-    "@id": "{{ canonical_url or request.url }}"
-  }
-}
-</script>
-{% endblock %}
+<p>
+    We begin with the main landing page of <strong>qobo.dev</strong>. At first glance, it appears to be a standard
+    WhatsApp-to-Website builder, but examining the client-side communication reveals significant architectural weaknesses.
+</p>
 
-{% block content %}
+<figure>
+    <img src="/static/post7/qobo_home_page.png" alt="Qobo.dev Landing Page" loading="lazy" decoding="async">
+</figure>
 
-<article class="piece" itemscope itemtype="https://schema.org/BlogPosting">
-    <div class="piece-layout">
-    <div class="piece-main">
-    <header class="piece-hero">
-        <div class="article-meta">
-            <span class="chip static">Broken Authentication</span>
-            <span class="dim">·</span>
-            <span>March 31, 2026</span>
-        </div>
-        <h1 class="piece-hero__title" itemprop="headline">Master API Key Exposure: Infrastructure-Wide Compromise</h1>
-        <p class="piece-hero__deck" itemprop="description">Discovery of an exposed super-admin API key in client-side requests, enabling administrative access to user PII, credentials, and storefront configurations.</p>
-        <div class="author-row">
-            <div class="avatar avatar-me">TN</div>
-            <div class="author-info">
-                <span class="author-name">TushN101</span>
-                <span class="author-sub">API Security &amp; Mass Assignment · 7 min read</span>
-            </div>
-        </div>
-        <div class="action-bar">
-            <div class="action-left">
-                <a href="/" class="back-link">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-                    <span>All research</span>
-                </a>
-            </div>
-            <div class="action-right">
-                <button type="button" class="action-btn btn-copy-post" data-url="/posts/7" title="Copy link">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M10 13a5 5 0 007.54.54l3-3a5 5 0 00-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 00-7.54-.54l-3 3a5 5 0 007.07 7.07l1.71-1.71"/></svg>
-                    <span>Copy link</span>
-                </button>
-            </div>
-        </div>
-    </header>
-    <div class="piece__flow">
-        <div class="prose">
+<h2 id="enumeration">1. Enumeration and Subdomain Discovery</h2>
+<p>
+    I started with initial reconnaissance to map out the infrastructure. The results revealed several internal
+    and client-facing subdomains that expanded the assessment surface.
+</p>
 
-    <div class="post-note">
-        <p><strong>Disclaimer:</strong> The API key shown in the screenshots and blog post has since been rotated and is included solely for demonstration and educational purposes.</p>
-    </div>
+<figure>
+    <img src="/static/post7/qobo_subdomain_list.png" alt="Infrastructure Subdomain List" loading="lazy" decoding="async">
+    <figcaption>Subdomain enumeration revealing API, deployment, and client routes.</figcaption>
+</figure>
 
-    <p>
-        We begin with the main landing page of <strong>qobo.dev</strong>. At first glance, it appears to be a standard 
-        WhatsApp-to-Website builder, but examining the client-side communication reveals significant architectural weaknesses.
-    </p>
+<h3>Testing the Infrastructure</h3>
+<p><strong>testing.qobo.dev</strong></p>
+<p>
+    This route was publicly accessible. It serves as a dynamic project link generator,
+    allowing subdomains to be provisioned on demand.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/qobo_home_page.png" alt="Qobo.dev Landing Page">
-    </figure>
+<figure>
+    <img src="/static/post7/qobo_domaingenerator_image.png" alt="Dynamic Project Link Generator" loading="lazy" decoding="async">
+</figure>
 
-    <h2>1. Enumeration and Subdomain Discovery</h2>
-    <p>
-        I started with initial reconnaissance to map out the infrastructure. The results revealed several internal 
-        and client-facing subdomains that expanded the assessment surface.
-    </p>
+<p>
+    By entering an arbitrary project string (for example, "test-demo"), the system allows the creation of a persistent subdomain
+    (<code>test-demo.testing.qobo.dev</code>) without authentication. Unauthenticated subdomain provisioning represents a configuration weakness that warrants stricter access controls.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/qobo_subdomain_list.png" alt="Infrastructure Subdomain List">
-        <figcaption>Subdomain enumeration revealing API, deployment, and client routes.</figcaption>
-    </figure>
+<p><strong>swaadhome.qobo.dev</strong></p>
+<p>
+    This subdomain hosts a live production site built for a client business—Anjali Mehta's homemade snacks.
+</p>
 
-    <h3>Testing the Infrastructure</h3>
-    <p><strong>testing.qobo.dev</strong></p>
-    <p>
-        This route was publicly accessible. It serves as a dynamic project link generator, 
-        allowing subdomains to be provisioned on demand.
-    </p>
+<figure>
+    <img src="/static/post7/swaad_website_homepage.png" alt="Client Production Site" loading="lazy" decoding="async">
+</figure>
 
-    <figure class="post-figure">
-        <img src="/static/post7/qobo_domaingenerator_image.png" alt="Dynamic Project Link Generator">
-    </figure>
+<h2 id="intercepting-api-key">2. Intercepting the Master API Key</h2>
+<p>
+    While reviewing network requests on the client site, I intercepted a background call to <code>/api/v1/product_rates</code>.
+    While fetching product catalog details is standard application behavior, inspecting the request headers revealed a critical vulnerability:
+</p>
 
-    <p>
-        By entering an arbitrary project string (for example, "test-demo"), the system allows the creation of a persistent subdomain 
-        (<code>test-demo.testing.qobo.dev</code>) without authentication. Unauthenticated subdomain provisioning represents a configuration weakness that warrants stricter access controls.
-    </p>
+<figure>
+    <img src="/static/post7/intercept_menu_request.png" alt="Intercepting Backend Request" loading="lazy" decoding="async">
+</figure>
 
-    <p><strong>swaadhome.qobo.dev</strong></p>
-    <p>
-        This subdomain hosts a live production site built for a client business—Anjali Mehta's homemade snacks.
-    </p>
+<p>The <code>X-API-KEY</code> header was being sent directly in client-side browser requests:</p>
+<pre><code>X-API-KEY: qobo_fb9194b6-bb10-40cc-94a3-9b30c1f96544_ae27882edbdf2204f94976ac968bc81a</code></pre>
 
-    <figure class="post-figure">
-        <img src="/static/post7/swaad_website_homepage.png" alt="Client Production Site">
-    </figure>
+<figure>
+    <img src="/static/post7/image_with_apikey.png" alt="Leaked API Key in Headers" loading="lazy" decoding="async">
+</figure>
 
-    <h2>2. Intercepting the Master API Key</h2>
-    <p>
-        While reviewing network requests on the client site, I intercepted a background call to <code>/api/v1/product_rates</code>. 
-        While fetching product catalog details is standard application behavior, inspecting the request headers revealed a critical vulnerability:
-    </p>
+<h2 id="excessive-privileges">3. Excessive Privileges and Administrative Endpoint Access</h2>
+<p>
+    Reviewing the API route definitions within the client bundle revealed that this key was not scoped strictly for read-only pricing data. Instead, it operated as a master administrative key with permissions spanning user management, site configurations, and order processing.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/intercept_menu_request.png" alt="Intercepting Backend Request">
-    </figure>
+<figure>
+    <img src="/static/post7/image_showing_possibleapiroutes.png" alt="Exposed API Routes" loading="lazy" decoding="async">
+</figure>
 
-    <p>The <code>X-API-KEY</code> header was being sent directly in client-side browser requests:</p>
-    <div class="code-block">
-        <pre><code>X-API-KEY: qobo_fb9194b6-bb10-40cc-94a3-9b30c1f96544_ae27882edbdf2204f94976ac968bc81a</code></pre>
-    </div>
+<h3>User Data Exposure</h3>
+<p>
+    Supplying this key to the <code>/api/v1/users</code> endpoint returned the complete user database, including names, contact numbers, email addresses, stored passwords, and session tokens.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/image_with_apikey.png" alt="Leaked API Key in Headers">
-    </figure>
+<figure>
+    <img src="/static/post7/fetching_all_users_viakey.png" alt="Exposed User Database" loading="lazy" decoding="async">
+</figure>
 
-    <h2>3. Excessive Privileges and Administrative Endpoint Access</h2>
-    <p>
-        Reviewing the API route definitions within the client bundle revealed that this key was not scoped strictly for read-only pricing data. Instead, it operated as a master administrative key with permissions spanning user management, site configurations, and order processing.
-    </p>
+<p>
+    Similarly, querying the order endpoints exposed sensitive customer delivery addresses and financial transaction details.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/image_showing_possibleapiroutes.png" alt="Exposed API Routes">
-    </figure>
+<figure>
+    <img src="/static/post7/fetching_all_orders_viakey.png" alt="Exposed Order History" loading="lazy" decoding="async">
+</figure>
 
-    <h3>User Data Exposure</h3>
-    <p>
-        Supplying this key to the <code>/api/v1/users</code> endpoint returned the complete user database, including names, contact numbers, email addresses, stored passwords, and session tokens.
-    </p>
+<p>
+    Furthermore, administrative access extended to payment configurations. An unauthorized party possessing these credentials could modify merchant payment details (such as UPI IDs or QR codes), posing significant financial integrity risks to businesses hosted on the platform.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/fetching_all_users_viakey.png" alt="Exposed User Database">
-    </figure>
+<figure>
+    <img src="/static/post7/fetching_payement_settings.png" alt="Payment Settings Exposure" loading="lazy" decoding="async">
+</figure>
 
-    <p>
-        Similarly, querying the order endpoints exposed sensitive customer delivery addresses and financial transaction details.
-    </p>
+<h2 id="proof-of-concept">4. Proof of Concept: Rate Modification</h2>
+<p>
+    To verify whether the exposed key permitted state-changing operations, a test request was made to modify the rate of a sample item ("Fried Modak", originally ₹25.00).
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/fetching_all_orders_viakey.png" alt="Exposed Order History">
-    </figure>
+<figure>
+    <img src="/static/post7/modak_price_orignal.png" alt="Original Product Price" loading="lazy" decoding="async">
+</figure>
 
-    <p>
-        Furthermore, administrative access extended to payment configurations. An unauthorized party possessing these credentials could modify merchant payment details (such as UPI IDs or QR codes), posing significant financial integrity risks to businesses hosted on the platform.
-    </p>
+<p>A <code>PUT</code> request using the intercepted API key updated the item rate:</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/fetching_payement_settings.png" alt="Payment Settings Exposure">
-    </figure>
+<figure>
+    <img src="/static/post7/curl_command_change_modakprice.png" alt="CURL Command for Price Manipulation" loading="lazy" decoding="async">
+</figure>
 
-    <h2>4. Proof of Concept: Rate Modification</h2>
-    <p>
-        To verify whether the exposed key permitted state-changing operations, a test request was made to modify the rate of a sample item ("Fried Modak", originally ₹25.00).
-    </p>
+<p>
+    Reloading the page in an incognito session confirmed that the backend had updated the price globally in the database.
+</p>
 
-    <figure class="post-figure">
-        <img src="/static/post7/modak_price_orignal.png" alt="Original Product Price">
-    </figure>
+<figure>
+    <img src="/static/post7/updated_modak_price.png" alt="Updated Price on Live Site" loading="lazy" decoding="async">
+</figure>
 
-    <p>A <code>PUT</code> request using the intercepted API key updated the item rate:</p>
+<aside class="post-note">
+    <p><strong>Note:</strong> To preserve data integrity during verification, the price was immediately restored to its original value.</p>
+</aside>
 
-    <figure class="post-figure">
-        <img src="/static/post7/curl_command_change_modakprice.png" alt="CURL Command for Price Manipulation">
-    </figure>
+<figure>
+    <img src="/static/post7/command_revert_modakprice.png" alt="Reverting Price Changes" loading="lazy" decoding="async">
+</figure>
 
-    <p>
-        Reloading the page in an incognito session confirmed that the backend had updated the price globally in the database.
-    </p>
+<h2 id="impact">Conclusion and Impact Assessment</h2>
+<p>Exposing administrative credentials in client-side code introduces significant operational and security risks, including:</p>
+<ul>
+    <li><strong>Unauthorized Configuration Changes:</strong> Modifying store names, links, and catalog details.</li>
+    <li><strong>Pricing and Catalog Manipulation:</strong> Modifying product pricing or altering checkout amounts.</li>
+    <li><strong>Sensitive Data Exposure:</strong> Unrestricted access to customer PII and credentials.</li>
+    <li><strong>Payment Redirection:</strong> Modifying payment destination details to divert customer payments.</li>
+</ul>
 
-    <figure class="post-figure">
-        <img src="/static/post7/updated_modak_price.png" alt="Updated Price on Live Site">
-    </figure>
+<p>
+    Investigation showed that identical credential handling affected other tenant domains, highlighting the vulnerability inherent in using shared administrative credentials across multi-tenant web applications.
+</p>
 
-    <div class="post-note">
-        <p><strong>Note:</strong> To preserve data integrity during verification, the price was immediately restored to its original value.</p>
-    </div>
-
-    <figure class="post-figure">
-        <img src="/static/post7/command_revert_modakprice.png" alt="Reverting Price Changes">
-    </figure>
-
-    <h2>Conclusion and Impact Assessment</h2>
-    <p>Exposing administrative credentials in client-side code introduces significant operational and security risks, including:</p>
-    <ul>
-        <li><strong>Unauthorized Configuration Changes:</strong> Modifying store names, links, and catalog details.</li>
-        <li><strong>Pricing and Catalog Manipulation:</strong> Modifying product pricing or altering checkout amounts.</li>
-        <li><strong>Sensitive Data Exposure:</strong> Unrestricted access to customer PII and credentials.</li>
-        <li><strong>Payment Redirection:</strong> Modifying payment destination details to divert customer payments.</li>
-    </ul>
-
-    <p>
-        Investigation showed that identical credential handling affected other tenant domains, highlighting the vulnerability inherent in using shared administrative credentials across multi-tenant web applications.
-    </p>
-
-    <h2>Responsible Disclosure and Remediation</h2>
-    <p>
-        The vulnerability was responsibly reported to the platform development team. The maintainers acknowledged the report and subsequently resolved the issue. To mitigate future risk, the backend architecture was migrated to Supabase, eliminating reliance on client-side API keys and enforcing granular row-level security policies.
-    </p>
-
-        </div>
-    </div>
-
-    <footer class="piece-foot">
-        <a href="/" class="piece-foot__back">
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none"><path d="M19 12H5M12 19l-7-7 7-7" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span>Back to all writeups</span>
-        </a>
-        <button type="button" class="pill-btn btn-copy-post" data-url="/posts/7">
-            <span>Share writeup</span>
-        </button>
-    </footer>
-    </div>
-    </div>
-</article>
-
+<h2 id="remediation">Responsible Disclosure and Remediation</h2>
+<p>
+    The vulnerability was responsibly reported to the platform development team. The maintainers acknowledged the report and subsequently resolved the issue. To mitigate future risk, the backend architecture was migrated to Supabase, eliminating reliance on client-side API keys and enforcing granular row-level security policies.
+</p>
 {% endblock %}
