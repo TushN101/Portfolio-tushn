@@ -4,7 +4,6 @@
 
 [![Portfolio](https://img.shields.io/badge/Portfolio-tushn.vercel.app-000000?style=for-the-badge&logo=vercel&logoColor=white)](https://tushn.vercel.app)
 [![LinkedIn](https://img.shields.io/badge/LinkedIn-tusharn1x1-0077B5?style=for-the-badge&logo=linkedin&logoColor=white)](https://linkedin.com/in/tusharn1x1)
-[![Email](https://img.shields.io/badge/Email-tushn4u%40gmail.com-D14836?style=for-the-badge&logo=gmail&logoColor=white)](mailto:tushn4u@gmail.com)
 [![GitHub](https://img.shields.io/badge/GitHub-TushN101-181717?style=for-the-badge&logo=github&logoColor=white)](https://github.com/TushN101)
 
 ### Backend Developer &bull; Application Security Enthusiast &bull; Systems & Tooling Builder
